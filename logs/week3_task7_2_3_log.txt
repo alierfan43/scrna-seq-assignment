@@ -1,0 +1,227 @@
+
+R version 4.2.3 (2023-03-15) -- "Shortstop Beagle"
+Copyright (C) 2023 The R Foundation for Statistical Computing
+Platform: x86_64-conda-linux-gnu (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+> library(Seurat)
+Attaching SeuratObject
+Seurat v4 was just loaded with SeuratObject v5; disabling v5 assays and
+validation routines, and ensuring assays work in strict v3/v4
+compatibility mode
+> library(ggplot2)
+> 
+> dir.create("outputs/week3", showWarnings = FALSE, recursive = TRUE)
+> dir.create("plots/week3", showWarnings = FALSE, recursive = TRUE)
+> 
+> seu_A <- readRDS("outputs/week3/week3_A_singler.rds")
+> seu_B <- readRDS("outputs/week3/week3_B_singler.rds")
+> 
+> # Task 7.2 diagnostics: SingleR labels & Sample dominance across clusters in A vs B
+> cat("\n=== Task 7.2: Top SingleR Labels Overall (Dataset B) ===\n")
+
+=== Task 7.2: Top SingleR Labels Overall (Dataset B) ===
+> print(head(sort(table(seu_B$SingleR_label), decreasing = TRUE), 12))
+
+         T_cells          NK_cell         Monocyte           B_cell 
+           11010             6314             3560             3532 
+Pre-B_cell_CD34-       HSC_-G-CSF        Platelets              CMP 
+            2163              676              210               98 
+              BM      Neutrophils     Erythroblast Pro-B_cell_CD34+ 
+              62               59               57               35 
+> 
+> cat("\n=== Task 7.2: Sample x Cluster (Dataset A - Merged) ===\n")
+
+=== Task 7.2: Sample x Cluster (Dataset A - Merged) ===
+> tab_A <- table(Cluster = seu_A$louvain_clusters, Sample = seu_A$Sample)
+> print(tab_A)
+       Sample
+Cluster COVID556 COVID557 COVID558 HIP043
+     0       660     1755     1073   4992
+     1      1062     3929      857   1215
+     2       181      211     3694     20
+     3       274     1378     1037    255
+     4       699      648      199    717
+     5       125      422      784     44
+     6        58      447      121     76
+     7        37      199      101      7
+     8         1        8       35    223
+     9         0       59       93      9
+     10        4      103       10      1
+     11       12       38       14      3
+> write.csv(as.data.frame.matrix(tab_A), "outputs/week3/task7_2_sample_by_cluster_A.csv")
+> 
+> cat("\n=== Task 7.2: Sample x Cluster (Dataset B - Integrated) ===\n")
+
+=== Task 7.2: Sample x Cluster (Dataset B - Integrated) ===
+> tab_B <- table(Cluster = seu_B$louvain_clusters, Sample = seu_B$Sample)
+> print(tab_B)
+       Sample
+Cluster COVID556 COVID557 COVID558 HIP043
+     0       652     1786     1058   4658
+     1      1028     3852     1007   1269
+     2       155      236     2956    230
+     3       312     1436     1272    483
+     4       684      651      244    704
+     5       159      428     1147     61
+     6        59      399      122     93
+     7        35      201      107      7
+     8        14      111       14     45
+     9         1       58       77     12
+     10       14       39       14      0
+> write.csv(as.data.frame.matrix(tab_B), "outputs/week3/task7_2_sample_by_cluster_B.csv")
+> 
+> cat("\n=== Task 7.2: Dominant SingleR Label per Cluster (Dataset B) ===\n")
+
+=== Task 7.2: Dominant SingleR Label per Cluster (Dataset B) ===
+> dom_sr_B <- sapply(levels(seu_B$louvain_clusters), function(cl) {
++   sub_lbl <- seu_B$SingleR_label[seu_B$louvain_clusters == cl]
++   tt <- sort(table(sub_lbl), decreasing = TRUE)
++   sprintf("%s (%.1f%%)", names(tt)[1], 100 * tt[1] / length(sub_lbl))
++ })
+> print(data.frame(Cluster = names(dom_sr_B), Dominant_SingleR = unname(dom_sr_B), stringsAsFactors = FALSE), row.names = FALSE)
+ Cluster         Dominant_SingleR
+       0          NK_cell (66.9%)
+       1          T_cells (98.5%)
+       2 Pre-B_cell_CD34- (46.2%)
+       3         Monocyte (85.1%)
+       4           B_cell (87.4%)
+       5           B_cell (71.9%)
+       6          T_cells (50.1%)
+       7        Platelets (57.1%)
+       8          T_cells (46.2%)
+       9              CMP (58.1%)
+      10      Neutrophils (71.6%)
+> 
+> # Continue with Dataset B and switch to RNA assay for gene expression analyses
+> chosen <- seu_B
+> DefaultAssay(chosen) <- "RNA"
+> Idents(chosen) <- chosen$louvain_clusters
+> 
+> dl <- tryCatch(GetAssayData(chosen, assay = "RNA", layer = "data"), error = function(e) GetAssayData(chosen, assay = "RNA", slot = "data"))
+> if (all(dl == 0)) {
++   chosen <- NormalizeData(chosen, normalization.method = "LogNormalize", scale.factor = 10000, verbose = FALSE)
++ }
+> 
+> # Task 7.3.1: Marker genes of each cluster vs all other cells + Top 5 table
+> markers <- FindAllMarkers(
++   chosen,
++   only.pos = TRUE,
++   min.pct = 0.25,
++   logfc.threshold = 0.25,
++   verbose = FALSE
++ )
+> write.csv(markers, "outputs/week3/task7_3_all_markers_B.csv", row.names = FALSE)
+> 
+> top5 <- markers |>
++   dplyr::group_by(cluster) |>
++   dplyr::slice_max(order_by = avg_log2FC, n = 5, with_ties = FALSE) |>
++   dplyr::ungroup()
+> write.csv(top5, "outputs/week3/task7_3_top5_markers_B.csv", row.names = FALSE)
+> 
+> cat("\n=== Task 7.3.1: Top 5 Markers per Cluster (Dataset B, RNA assay) ===\n")
+
+=== Task 7.3.1: Top 5 Markers per Cluster (Dataset B, RNA assay) ===
+> print(as.data.frame(top5[, c("cluster", "gene", "avg_log2FC", "pct.1", "pct.2", "p_val_adj")]), row.names = FALSE)
+ cluster       gene avg_log2FC pct.1 pct.2     p_val_adj
+       0       GNLY   3.345248 0.800 0.112  0.000000e+00
+       0       PRF1   3.084462 0.810 0.119  0.000000e+00
+       0       CCL5   2.823554 0.777 0.130  0.000000e+00
+       0     FGFBP2   2.798998 0.590 0.055  0.000000e+00
+       0       GZMH   2.745601 0.658 0.077  0.000000e+00
+       1       IL7R   2.530828 0.728 0.152  0.000000e+00
+       1       TCF7   2.522958 0.642 0.101  0.000000e+00
+       1       LEF1   2.065247 0.442 0.054  0.000000e+00
+       1        LTB   2.059188 0.679 0.172  0.000000e+00
+       1       CCR7   1.921632 0.382 0.048  0.000000e+00
+       2 AC009501.4   2.447780 0.860 0.584  0.000000e+00
+       2       IGHM   1.983690 0.811 0.309  0.000000e+00
+       2      IGHG1   1.855361 0.767 0.196  0.000000e+00
+       2   IGHV3-30   1.769348 0.266 0.034  0.000000e+00
+       2      IFI27   1.710841 0.445 0.126  0.000000e+00
+       3     S100A9   4.168871 0.906 0.204  0.000000e+00
+       3       VCAN   4.022695 0.863 0.129  0.000000e+00
+       3     S100A8   4.016900 0.884 0.209  0.000000e+00
+       3        LYZ   3.580101 0.893 0.131  0.000000e+00
+       3       FCN1   3.361916 0.822 0.064  0.000000e+00
+       4      MS4A1   4.292558 0.843 0.023  0.000000e+00
+       4      BANK1   3.209353 0.650 0.017  0.000000e+00
+       4       CD74   3.182721 0.972 0.381  0.000000e+00
+       4    HLA-DRA   3.008460 0.862 0.165  0.000000e+00
+       4      CD79A   2.772670 0.585 0.034  0.000000e+00
+       5      IGLC3   4.311877 0.768 0.334  0.000000e+00
+       5      IGHA1   4.276846 0.494 0.135  0.000000e+00
+       5        IGJ   4.142944 0.989 0.170  0.000000e+00
+       5      IGHG4   4.099361 0.659 0.171  0.000000e+00
+       5      IGHG2   4.081298 0.654 0.174  0.000000e+00
+       6      MKI67   3.303779 0.765 0.082  0.000000e+00
+       6      STMN1   2.719358 0.793 0.079  0.000000e+00
+       6      TOP2A   2.423658 0.556 0.032  0.000000e+00
+       6       MCM4   2.327518 0.681 0.054  0.000000e+00
+       6       TUBB   2.285889 0.762 0.168  0.000000e+00
+       7       PPBP   5.164470 0.783 0.020  0.000000e+00
+       7      TUBB1   5.036107 0.774 0.018  0.000000e+00
+       7      ITGB3   4.953745 0.763 0.019  0.000000e+00
+       7       SDPR   4.901172 0.769 0.019  0.000000e+00
+       7       NRGN   4.449331 0.743 0.032  0.000000e+00
+       8        HBB   9.469448 0.766 0.081 1.929942e-279
+       8       HBA2   8.004061 0.750 0.024  0.000000e+00
+       8       HBA1   6.873094 0.712 0.009  0.000000e+00
+       8        HBD   5.978571 0.690 0.007  0.000000e+00
+       8      ALAS2   4.763807 0.587 0.002  0.000000e+00
+       9       CDK6   3.071455 0.885 0.140 3.067833e-173
+       9       SOX4   2.627411 0.588 0.027  0.000000e+00
+       9      GATA2   2.604397 0.514 0.004  0.000000e+00
+       9        MYB   2.497201 0.655 0.019  0.000000e+00
+       9       H1F0   2.204606 0.486 0.034 1.008724e-185
+      10     FCGR3B   5.967194 1.000 0.119 2.126872e-132
+      10     NAMPTL   4.226971 0.806 0.068 7.527492e-136
+      10      NAMPT   4.198578 0.881 0.091 1.922326e-123
+      10      CXCR2   4.181405 0.806 0.033 2.157884e-271
+      10       MNDA   3.958132 0.836 0.134  4.175871e-74
+> 
+> # Task 7.3.2: DotPlot of Table 2 canonical markers across all clusters
+> t2_genes <- c(
++   "CD3D", "CD3E", "IL7R", "CD4", "CD8A", "CD8B", "TRDC", "TRGC2",
++   "GNLY", "NKG7", "KLRD1", "KLRF1",
++   "MS4A1", "CD79A", "CD19", "IGJ", "MZB1", "XBP1",
++   "CD14", "LYZ", "S100A8", "S100A9", "FCGR3A", "MS4A7", "LST1",
++   "CD1C", "FCER1A", "CLEC10A", "LILRA4", "CLEC4C", "IL3RA",
++   "FCGR3B", "CXCR2", "CSF3R", "PPBP", "PF4", "HBB", "HBA1", "HBA2",
++   "MKI67", "TOP2A", "CD34"
++ )
+> present_t2 <- intersect(t2_genes, rownames(chosen))
+> 
+> p_dot <- DotPlot(chosen, features = present_t2) +
++   RotatedAxis() +
++   labs(title = "Task 7.3.2: Table 2 Markers Across Louvain Clusters (RNA)")
+> ggsave("plots/week3/task7_3_2_table2_dotplot.png", p_dot, width = 15, height = 6.5, dpi = 300)
+> 
+> # Task 7.3.4: Violin & UMAP plots for 3 top separating marker genes
+> sep_genes <- intersect(c("CD3D", "MS4A1", "LYZ", "GNLY", "PPBP"), rownames(chosen))[1:3]
+> if (length(sep_genes) == 3) {
++   p_vln <- VlnPlot(chosen, features = sep_genes, pt.size = 0, ncol = 3)
++   ggsave("plots/week3/task7_3_4_top3_markers_violin.png", p_vln, width = 13, height = 4.5, dpi = 300)
++ 
++   p_fmap <- FeaturePlot(chosen, features = sep_genes, reduction = "umap", ncol = 3)
++   ggsave("plots/week3/task7_3_4_top3_markers_umap.png", p_fmap, width = 13, height = 4.5, dpi = 300)
++ }
+> 
+> saveRDS(chosen, "outputs/week3/week3_B_markers_ready.rds")
+> cat("\nCompleted Task 7.2 diagnostics and Task 7.3 marker/plot generation.\n")
+
+Completed Task 7.2 diagnostics and Task 7.3 marker/plot generation.
+> 

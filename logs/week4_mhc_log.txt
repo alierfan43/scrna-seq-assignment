@@ -1,0 +1,185 @@
+
+R version 4.2.3 (2023-03-15) -- "Shortstop Beagle"
+Copyright (C) 2023 The R Foundation for Statistical Computing
+Platform: x86_64-conda-linux-gnu (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+> library(CellChat)
+Loading required package: dplyr
+
+Attaching package: ‘dplyr’
+
+The following objects are masked from ‘package:stats’:
+
+    filter, lag
+
+The following objects are masked from ‘package:base’:
+
+    intersect, setdiff, setequal, union
+
+Loading required package: igraph
+
+Attaching package: ‘igraph’
+
+The following objects are masked from ‘package:dplyr’:
+
+    as_data_frame, groups, union
+
+The following objects are masked from ‘package:stats’:
+
+    decompose, spectrum
+
+The following object is masked from ‘package:base’:
+
+    union
+
+Loading required package: ggplot2
+> 
+> cc_h_lifted <- readRDS("outputs/week4/cellchat_healthy.rds")
+> cc_c_lifted <- readRDS("outputs/week4/cellchat_covid.rds")
+> 
+> all_levels <- union(levels(cc_h_lifted@idents), levels(cc_c_lifted@idents))
+> cc_h_lifted <- liftCellChat(cc_h_lifted, group.new = all_levels)
+The CellChat object will be lifted up using the cell labels B, CD14, CD4, HSPC, NK, PB, Plt, Prolif, Neu
+Update slots object@net, object@netP, object@idents in a single dataset... 
+> cc_c_lifted <- liftCellChat(cc_c_lifted, group.new = all_levels)
+The CellChat object will be lifted up using the cell labels B, CD14, CD4, HSPC, NK, PB, Plt, Prolif, Neu
+Update slots object@net, object@netP, object@idents in a single dataset... 
+> 
+> pw_cov <- cc_c_lifted@netP$pathways
+> pw_hea <- cc_h_lifted@netP$pathways
+> 
+> cat("COVID pathways matching MHC:", paste(grep("MHC", pw_cov, value = TRUE, ignore.case = TRUE), collapse = ", "), "\n")
+COVID pathways matching MHC: MHC-I 
+> cat("Healthy pathways matching MHC:", paste(grep("MHC", pw_hea, value = TRUE, ignore.case = TRUE), collapse = ", "), "\n")
+Healthy pathways matching MHC: MHC-II, MHC-I 
+> 
+> mhc_targets <- unique(c(
++   grep("MHC", pw_cov, value = TRUE, ignore.case = TRUE),
++   grep("MHC", pw_hea, value = TRUE, ignore.case = TRUE)
++ ))
+> 
+> for (pw in mhc_targets) {
++   cat("\n--- Pathway:", pw, "---\n")
++   df_c <- tryCatch(subsetCommunication(cc_c_lifted, signaling = pw), error = function(e) NULL)
++   df_h <- tryCatch(subsetCommunication(cc_h_lifted, signaling = pw), error = function(e) NULL)
++   if (!is.null(df_c) && nrow(df_c) > 0) {
++     write.csv(df_c, sprintf("outputs/week4/task11_3_%s_covid.csv", pw), row.names = FALSE)
++     cat("COVID rows:", nrow(df_c), "| Sources:", paste(unique(df_c$source), collapse = ", "),
++         "| Targets:", paste(unique(df_c$target), collapse = ", "), "\n")
++     print(head(unique(df_c[, c("source", "target", "ligand", "receptor", "prob")]), 10), row.names = FALSE)
++   } else {
++     cat("COVID rows: 0\n")
++   }
++   if (!is.null(df_h) && nrow(df_h) > 0) {
++     write.csv(df_h, sprintf("outputs/week4/task11_3_%s_healthy.csv", pw), row.names = FALSE)
++     cat("Healthy rows:", nrow(df_h), "| Sources:", paste(unique(df_h$source), collapse = ", "),
++         "| Targets:", paste(unique(df_h$target), collapse = ", "), "\n")
++     print(head(unique(df_h[, c("source", "target", "ligand", "receptor", "prob")]), 10), row.names = FALSE)
++   } else {
++     cat("Healthy rows: 0\n")
++   }
++ }
+
+--- Pathway: MHC-I ---
+COVID rows: 140 | Sources: B, CD14, CD4, HSPC, NK, PB, Plt, Prolif, Neu | Targets: PB, Neu, CD14 
+ source target ligand receptor       prob
+      B     PB  HLA-A     CD8A 0.08230466
+   CD14     PB  HLA-A     CD8A 0.10864432
+    CD4     PB  HLA-A     CD8A 0.10224903
+   HSPC     PB  HLA-A     CD8A 0.09845580
+     NK     PB  HLA-A     CD8A 0.12427002
+     PB     PB  HLA-A     CD8A 0.11961537
+    Plt     PB  HLA-A     CD8A 0.09321301
+ Prolif     PB  HLA-A     CD8A 0.10921454
+    Neu     PB  HLA-A     CD8A 0.10676233
+      B    Neu  HLA-A     CD8A 0.06678820
+Healthy rows: 13 | Sources: CD14, PB, Prolif, B, CD4, HSPC, NK | Targets: CD14 
+ source target ligand receptor        prob
+   CD14   CD14  HLA-G   LILRB1 0.004326598
+     PB   CD14  HLA-G   LILRB1 0.005245937
+ Prolif   CD14  HLA-G   LILRB1 0.008144488
+   CD14   CD14  HLA-G   LILRB2 0.012484996
+     PB   CD14  HLA-G   LILRB2 0.015111565
+ Prolif   CD14  HLA-G   LILRB2 0.023333335
+      B   CD14  HLA-F   LILRB1 0.014445516
+   CD14   CD14  HLA-F   LILRB1 0.030649403
+    CD4   CD14  HLA-F   LILRB1 0.015251855
+   HSPC   CD14  HLA-F   LILRB1 0.009097112
+
+--- Pathway: MHC-II ---
+COVID rows: 0
+Healthy rows: 36 | Sources: B, CD14, HSPC, PB, Prolif, NK | Targets: CD14 
+ source target   ligand receptor        prob
+      B   CD14 HLA-DPA1      CD4 0.043805770
+   CD14   CD14 HLA-DPA1      CD4 0.054763681
+   HSPC   CD14 HLA-DPA1      CD4 0.029593434
+     PB   CD14 HLA-DPA1      CD4 0.008530795
+ Prolif   CD14 HLA-DPA1      CD4 0.007877562
+      B   CD14 HLA-DPB1      CD4 0.049354646
+   CD14   CD14 HLA-DPB1      CD4 0.049197783
+   HSPC   CD14 HLA-DPB1      CD4 0.048613838
+     NK   CD14 HLA-DPB1      CD4 0.009680495
+     PB   CD14 HLA-DPB1      CD4 0.008057648
+> 
+> cat("\n=== Top pathways in COVID vs Healthy (from rankNet CSV) ===\n")
+
+=== Top pathways in COVID vs Healthy (from rankNet CSV) ===
+> rn <- read.csv("outputs/week4/task11_3_ranknet_pathways.csv", stringsAsFactors = FALSE)
+> print(head(rn, 20), row.names = FALSE)
+     name contribution contribution.scaled   group contribution.relative.1
+    ITGB2 0.0000000000           0.0000000 Healthy                     Inf
+     CXCL 0.0000000000           0.0000000 Healthy                     Inf
+      CCL 0.0000000000           0.0000000 Healthy                     Inf
+     THBS 0.0000000000           0.0000000 Healthy                     Inf
+  LAMININ 0.0000000000           0.0000000 Healthy                     Inf
+      LCK 0.0000000000           0.0000000 Healthy                     Inf
+     CD34 0.0000000000           0.0000000 Healthy                     Inf
+    MHC-I 0.2408499487           0.7024538 Healthy                    35.6
+  ANNEXIN 0.1033168909           0.4405375 Healthy                     9.7
+      APP 0.0442749482           0.3207867 Healthy                     8.3
+   SELPLG 0.2221251757           0.6646664 Healthy                     6.3
+     CD99 0.0779737188           0.3919442 Healthy                     4.5
+     SELL 0.0761969830           0.3884350 Healthy                     2.8
+      GRN 0.0302661535           0.2859001 Healthy                     1.5
+ GALECTIN 0.5179783724           1.5201686 Healthy                     0.7
+    SEMA4 0.0564148374           0.3478233 Healthy                     0.5
+     PARs 0.1335427715           0.4966887 Healthy                     0.5
+     BAFF 0.0287551743           0.2817745 Healthy                     0.4
+     NEGR 0.0006207472           0.1354172 Healthy                     0.0
+    ALCAM 0.0025750019           0.1677316 Healthy                     0.0
+      pvalues
+ 0.000000e+00
+ 0.000000e+00
+ 0.000000e+00
+ 0.000000e+00
+ 0.000000e+00
+ 0.000000e+00
+ 0.000000e+00
+ 1.097769e-04
+ 1.367188e-02
+ 1.708984e-03
+ 4.180258e-08
+ 9.952828e-05
+ 3.906250e-02
+ 6.250000e-01
+ 4.431152e-02
+ 5.468750e-02
+ 3.593750e-01
+ 0.000000e+00
+ 0.000000e+00
+ 0.000000e+00
+> 

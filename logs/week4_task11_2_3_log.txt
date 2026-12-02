@@ -1,0 +1,85 @@
+
+R version 4.2.3 (2023-03-15) -- "Shortstop Beagle"
+Copyright (C) 2023 The R Foundation for Statistical Computing
+Platform: x86_64-conda-linux-gnu (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+> library(CellChat)
+Loading required package: dplyr
+
+Attaching package: ‘dplyr’
+
+The following objects are masked from ‘package:stats’:
+
+    filter, lag
+
+The following objects are masked from ‘package:base’:
+
+    intersect, setdiff, setequal, union
+
+Loading required package: igraph
+
+Attaching package: ‘igraph’
+
+The following objects are masked from ‘package:dplyr’:
+
+    as_data_frame, groups, union
+
+The following objects are masked from ‘package:stats’:
+
+    decompose, spectrum
+
+The following object is masked from ‘package:base’:
+
+    union
+
+Loading required package: ggplot2
+> library(ggplot2)
+> 
+> cc_healthy <- readRDS("outputs/week4/cellchat_healthy.rds")
+> cc_covid   <- readRDS("outputs/week4/cellchat_covid.rds")
+> 
+> all_levels <- union(levels(cc_healthy@idents), levels(cc_covid@idents))
+> cc_h_lifted <- liftCellChat(cc_healthy, group.new = all_levels)
+The CellChat object will be lifted up using the cell labels B, CD14, CD4, HSPC, NK, PB, Plt, Prolif, Neu
+Update slots object@net, object@netP, object@idents in a single dataset... 
+> cc_c_lifted <- liftCellChat(cc_covid,   group.new = all_levels)
+The CellChat object will be lifted up using the cell labels B, CD14, CD4, HSPC, NK, PB, Plt, Prolif, Neu
+Update slots object@net, object@netP, object@idents in a single dataset... 
+> 
+> cc_merged <- mergeCellChat(list(Healthy = cc_h_lifted, COVID = cc_c_lifted), add.names = c("Healthy", "COVID"))
+Merge the following slots: 'data.signaling','images','net', 'netP','meta', 'idents', 'var.features' , 'DB', and 'LR'.
+> saveRDS(cc_merged, "outputs/week4/cellchat_merged_lifted.rds")
+> 
+> # Task 11.2: Differential number and strength circle plots
+> png("plots/week4/task11_2_diff_interactions_count_weight.png", width = 2600, height = 1200, res = 250)
+> par(mfrow = c(1, 2), xpd = TRUE)
+> netVisual_diffInteraction(cc_merged, weight.scale = TRUE, measure = "count")
+> netVisual_diffInteraction(cc_merged, weight.scale = TRUE, measure = "weight")
+> dev.off()
+null device 
+          1 
+> 
+> # Task 11.3: Rank signaling pathways & inspect MHC-II
+> p_rank <- rankNet(cc_merged, mode = "comparison", stacked = TRUE, do.stat = TRUE, return.data = TRUE)
+> write.csv(p_rank$signaling.contribution, "outputs/week4/task11_3_ranknet_pathways.csv", row.names = FALSE)
+> ggsave("plots/week4/task11_3_ranknet_pathways.png", p_rank$gg.obj, width = 8.5, height = 9.5, dpi = 300)
+> 
+> mhc2_pairs_cov <- subsetCommunication(cc_c_lifted, signaling = "MHC-II")
+Error in subsetCommunication_internal(net, LR, cells.level, slot.name = slot.name,  : 
+  No significant signaling interactions are inferred based on the input!
+Calls: subsetCommunication -> subsetCommunication_internal
+Execution halted

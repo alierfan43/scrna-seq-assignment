@@ -1,0 +1,182 @@
+
+R version 4.2.3 (2023-03-15) -- "Shortstop Beagle"
+Copyright (C) 2023 The R Foundation for Statistical Computing
+Platform: x86_64-conda-linux-gnu (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+> library(Seurat)
+Attaching SeuratObject
+Seurat v4 was just loaded with SeuratObject v5; disabling v5 assays and
+validation routines, and ensuring assays work in strict v3/v4
+compatibility mode
+> library(ggplot2)
+> 
+> dir.create("outputs/week4", showWarnings = FALSE, recursive = TRUE)
+> dir.create("plots/week4", showWarnings = FALSE, recursive = TRUE)
+> 
+> seu <- readRDS("outputs/week3/week3_annotated_final.rds")
+> DefaultAssay(seu) <- "RNA"
+> 
+> has_monocle3 <- requireNamespace("monocle3", quietly = TRUE)
+> has_wrappers <- requireNamespace("SeuratWrappers", quietly = TRUE)
+> 
+> if (has_monocle3 && has_wrappers) {
++   library(monocle3)
++   library(SeuratWrappers)
++ 
++   cds <- as.cell_data_set(seu)
++   rowData(cds)$gene_short_name <- rownames(cds)
++ 
++   cds <- cluster_cells(cds, reduction_method = "UMAP")
++   cds <- learn_graph(cds, use_partition = TRUE)
++ 
++   p_part <- plot_cells(
++     cds,
++     color_cells_by = "partition",
++     label_groups_by_cluster = FALSE,
++     group_label_size = 4
++   ) + labs(title = "Task 10.1: Monocle3 Partitions on All Cells (UMAP)")
++   ggsave("plots/week4/task10_1_monocle3_partitions_umap.png", p_part, width = 10, height = 7, dpi = 300)
++ 
++   p_ct <- plot_cells(
++     cds,
++     color_cells_by = "cell_type",
++     label_groups_by_cluster = FALSE,
++     group_label_size = 4
++   ) + labs(title = "Task 10.1: Cell Types on All-Cells Trajectory (UMAP)")
++   ggsave("plots/week4/task10_1_monocle3_celltypes_umap.png", p_ct, width = 10, height = 7, dpi = 300)
++ 
++   n_parts <- length(unique(partitions(cds)))
++   cat("Number of monocle3 partitions across all cells:", n_parts, "\n")
++ 
++   part_ct_tab <- table(Partition = as.character(partitions(cds)), CellType = as.character(colData(cds)$cell_type))
++   write.csv(as.data.frame.matrix(part_ct_tab), "outputs/week4/task10_1_partition_by_celltype.csv")
++   print(part_ct_tab)
++ 
++   saveRDS(cds, "outputs/week4/week4_cds_all_cells.rds")
++   cat("Completed Task 10.1 successfully.\n")
++ } else {
++   cat("monocle3 or SeuratWrappers is not installed in this environment.\n")
++ }
+Loading required package: Biobase
+Loading required package: BiocGenerics
+
+Attaching package: ‘BiocGenerics’
+
+The following object is masked from ‘package:SeuratObject’:
+
+    intersect
+
+The following objects are masked from ‘package:stats’:
+
+    IQR, mad, sd, var, xtabs
+
+The following objects are masked from ‘package:base’:
+
+    anyDuplicated, aperm, append, as.data.frame, basename, cbind,
+    colnames, dirname, do.call, duplicated, eval, evalq, Filter, Find,
+    get, grep, grepl, intersect, is.unsorted, lapply, Map, mapply,
+    match, mget, order, paste, pmax, pmax.int, pmin, pmin.int,
+    Position, rank, rbind, Reduce, rownames, sapply, setdiff, sort,
+    table, tapply, union, unique, unsplit, which.max, which.min
+
+Welcome to Bioconductor
+
+    Vignettes contain introductory material; view with
+    'browseVignettes()'. To cite Bioconductor, see
+    'citation("Biobase")', and for packages 'citation("pkgname")'.
+
+Loading required package: SingleCellExperiment
+Loading required package: SummarizedExperiment
+Loading required package: MatrixGenerics
+Loading required package: matrixStats
+
+Attaching package: ‘matrixStats’
+
+The following objects are masked from ‘package:Biobase’:
+
+    anyMissing, rowMedians
+
+
+Attaching package: ‘MatrixGenerics’
+
+The following objects are masked from ‘package:matrixStats’:
+
+    colAlls, colAnyNAs, colAnys, colAvgsPerRowSet, colCollapse,
+    colCounts, colCummaxs, colCummins, colCumprods, colCumsums,
+    colDiffs, colIQRDiffs, colIQRs, colLogSumExps, colMadDiffs,
+    colMads, colMaxs, colMeans2, colMedians, colMins, colOrderStats,
+    colProds, colQuantiles, colRanges, colRanks, colSdDiffs, colSds,
+    colSums2, colTabulates, colVarDiffs, colVars, colWeightedMads,
+    colWeightedMeans, colWeightedMedians, colWeightedSds,
+    colWeightedVars, rowAlls, rowAnyNAs, rowAnys, rowAvgsPerColSet,
+    rowCollapse, rowCounts, rowCummaxs, rowCummins, rowCumprods,
+    rowCumsums, rowDiffs, rowIQRDiffs, rowIQRs, rowLogSumExps,
+    rowMadDiffs, rowMads, rowMaxs, rowMeans2, rowMedians, rowMins,
+    rowOrderStats, rowProds, rowQuantiles, rowRanges, rowRanks,
+    rowSdDiffs, rowSds, rowSums2, rowTabulates, rowVarDiffs, rowVars,
+    rowWeightedMads, rowWeightedMeans, rowWeightedMedians,
+    rowWeightedSds, rowWeightedVars
+
+The following object is masked from ‘package:Biobase’:
+
+    rowMedians
+
+Loading required package: GenomicRanges
+Loading required package: stats4
+Loading required package: S4Vectors
+
+Attaching package: ‘S4Vectors’
+
+The following objects are masked from ‘package:base’:
+
+    expand.grid, I, unname
+
+Loading required package: IRanges
+Loading required package: GenomeInfoDb
+
+Attaching package: ‘SummarizedExperiment’
+
+The following object is masked from ‘package:SeuratObject’:
+
+    Assays
+
+The following object is masked from ‘package:Seurat’:
+
+    Assays
+
+
+Attaching package: ‘monocle3’
+
+The following objects are masked from ‘package:Biobase’:
+
+    exprs, fData, fData<-, pData, pData<-
+
+'as(<dsCMatrix>, "dgCMatrix")' is deprecated.
+Use 'as(., "generalMatrix")' instead.
+See help("Deprecated") and help("Matrix-deprecated").
+  |                                                                              |                                                                      |   0%  |                                                                              |======================================================================| 100%
+  |                                                                              |                                                                      |   0%  |                                                                              |======================================================================| 100%
+  |                                                                              |                                                                      |   0%  |                                                                              |======================================================================| 100%
+Number of monocle3 partitions across all cells: 4 
+         CellType
+Partition    B CD14  CD4 HSPC  Neu   NK   PB  Plt Prolif  RBC
+        1 3557 3418 7151    4   67 8135 1795  350     17  184
+        2 2279   82    2    1    0    3    0    0      2    0
+        3   20    3    3    0    0   12    0    0    651    0
+        4    4    0    0  143    0    4    0    0      3    0
+Completed Task 10.1 successfully.
+> 

@@ -1,0 +1,254 @@
+
+R version 4.2.3 (2023-03-15) -- "Shortstop Beagle"
+Copyright (C) 2023 The R Foundation for Statistical Computing
+Platform: x86_64-conda-linux-gnu (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+> library(Seurat)
+Attaching SeuratObject
+Seurat v4 was just loaded with SeuratObject v5; disabling v5 assays and
+validation routines, and ensuring assays work in strict v3/v4
+compatibility mode
+> library(ggplot2)
+> 
+> dir.create("plots/week2", showWarnings = FALSE, recursive = TRUE)
+> dir.create("outputs/week2", showWarnings = FALSE, recursive = TRUE)
+> 
+> w2_singlet_list <- readRDS("outputs/week2/week2_singlets_list.rds")
+> sample_ids <- names(w2_singlet_list)
+> 
+> for (sid in sample_ids) {
++   seu <- w2_singlet_list[[sid]]
++   if (length(VariableFeatures(seu)) == 0) {
++     seu <- NormalizeData(seu, normalization.method = "LogNormalize", scale.factor = 10000, verbose = FALSE)
++     seu <- FindVariableFeatures(seu, selection.method = "vst", nfeatures = 2000, verbose = FALSE)
++   }
++   w2_singlet_list[[sid]] <- seu
++ }
+> 
+> # ------------------------------------------------------------------------------
+> # Task 5.4A: Merge Without Batch Correction
+> # ------------------------------------------------------------------------------
+> seu_merged <- merge(
++   x = w2_singlet_list[[1]],
++   y = w2_singlet_list[-1],
++   add.cell.ids = sample_ids,
++   project = "COVID_PBMC"
++ )
+> VariableFeatures(seu_merged) <- SelectIntegrationFeatures(object.list = w2_singlet_list, nfeatures = 2000)
+> seu_merged <- ScaleData(seu_merged, verbose = FALSE)
+> seu_merged <- RunPCA(seu_merged, npcs = 30, verbose = FALSE)
+> seu_merged <- RunUMAP(seu_merged, dims = 1:20, verbose = FALSE)
+Warning: The default method for RunUMAP has changed from calling Python UMAP via reticulate to the R-native UWOT using the cosine metric
+To use Python UMAP via reticulate, set umap.method to 'umap-learn' and metric to 'correlation'
+This message will be shown once per session
+> 
+> p_merge <- (
++   DimPlot(seu_merged, reduction = "umap", group.by = "Sample") +
++     labs(title = "Unintegrated Merge (20 PCs) - Sample")
++ ) | (
++   DimPlot(seu_merged, reduction = "umap", group.by = "Condition") +
++     labs(title = "Unintegrated Merge (20 PCs) - Condition")
++ )
+> ggsave(
++   "plots/week2/task5_4A_merge_umap_sample_condition.png",
++   p_merge,
++   width = 14,
++   height = 6,
++   dpi = 300
++ )
+> 
+> # ------------------------------------------------------------------------------
+> # Task 5.4B: Seurat Integration (Batch Correction)
+> # ------------------------------------------------------------------------------
+> anchors <- FindIntegrationAnchors(
++   object.list = w2_singlet_list,
++   anchor.features = 2000,
++   dims = 1:20,
++   verbose = FALSE
++ )
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning message:
+In CheckDuplicateCellNames(object.list = object.list) :
+  Some cell names are duplicated across objects provided. Renaming to enforce unique cell names.
+> seu_int <- IntegrateData(anchorset = anchors, dims = 1:20, verbose = FALSE)
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+Warning: Layer counts isn't present in the assay object; returning NULL
+> 
+> DefaultAssay(seu_int) <- "integrated"
+> seu_int <- ScaleData(seu_int, verbose = FALSE)
+> seu_int <- RunPCA(seu_int, npcs = 30, verbose = FALSE)
+> seu_int <- RunUMAP(seu_int, dims = 1:20, verbose = FALSE)
+> 
+> p_int <- (
++   DimPlot(seu_int, reduction = "umap", group.by = "Sample") +
++     labs(title = "Integrated Seurat (20 PCs) - Sample")
++ ) | (
++   DimPlot(seu_int, reduction = "umap", group.by = "Condition") +
++     labs(title = "Integrated Seurat (20 PCs) - Condition")
++ )
+> ggsave(
++   "plots/week2/task5_4B_integrated_umap_sample_condition.png",
++   p_int,
++   width = 14,
++   height = 6,
++   dpi = 300
++ )
+> 
+> # ------------------------------------------------------------------------------
+> # Task 6.1 & 6.2: PC Selection via ElbowPlot & Recomputed UMAP
+> # ------------------------------------------------------------------------------
+> p_elbow <- ElbowPlot(seu_int, ndims = 30) +
++   labs(title = "PCA Elbow Plot - Integrated PBMC Singlets")
+> ggsave("plots/week2/task6_1_elbow_plot.png", p_elbow, width = 8, height = 5, dpi = 300)
+> 
+> n_pcs_use <- 15
+> seu_int <- RunUMAP(seu_int, dims = 1:n_pcs_use, verbose = FALSE)
+> seu_int <- FindNeighbors(seu_int, dims = 1:n_pcs_use, verbose = FALSE)
+> 
+> # ------------------------------------------------------------------------------
+> # Task 6.3: Louvain Clustering (Target: 7 - 15 clusters)
+> # ------------------------------------------------------------------------------
+> chosen_res <- 0.5
+> n_clusters_found <- NA
+> 
+> for (r in c(0.2, 0.3, 0.4, 0.5, 0.6, 0.8)) {
++   tmp <- FindClusters(seu_int, resolution = r, algorithm = 1, verbose = FALSE)
++   k <- length(levels(Idents(tmp)))
++   cat(sprintf("Louvain resolution %.1f -> %d clusters\n", r, k))
++   if (k >= 7 && k <= 15 && is.na(n_clusters_found)) {
++     chosen_res <- r
++     n_clusters_found <- k
++   }
++ }
+Louvain resolution 0.2 -> 11 clusters
+Louvain resolution 0.3 -> 13 clusters
+Louvain resolution 0.4 -> 17 clusters
+Louvain resolution 0.5 -> 16 clusters
+Louvain resolution 0.6 -> 19 clusters
+Louvain resolution 0.8 -> 19 clusters
+> 
+> if (is.na(n_clusters_found)) {
++   tmp <- FindClusters(seu_int, resolution = chosen_res, algorithm = 1, verbose = FALSE)
++   n_clusters_found <- length(levels(Idents(tmp)))
++ }
+> 
+> seu_int <- FindClusters(seu_int, resolution = chosen_res, algorithm = 1, verbose = FALSE)
+> seu_int$louvain_clusters <- Idents(seu_int)
+> 
+> p_louvain <- DimPlot(seu_int, reduction = "umap", group.by = "louvain_clusters", label = TRUE) +
++   labs(title = sprintf("UMAP - Louvain (res = %.1f, k = %d)", chosen_res, n_clusters_found))
+> ggsave("plots/week2/task6_3_louvain_umap.png", p_louvain, width = 8, height = 6, dpi = 300)
+> 
+> # ------------------------------------------------------------------------------
+> # Task 6.4: Louvain vs Leiden Comparison
+> # ------------------------------------------------------------------------------
+> leiden_ok <- tryCatch({
++   tmp_l <- FindClusters(seu_int, resolution = chosen_res, algorithm = 4, verbose = FALSE)
++   seu_int$leiden_clusters <- Idents(tmp_l)
++   TRUE
++ }, error = function(e) {
++   cat("Note: Leiden unavailable in this setup:", conditionMessage(e), "\n")
++   FALSE
++ })
+Note: Leiden unavailable in this setup: ModuleNotFoundError: No module named 'pandas'
+Run `reticulate::py_last_error()` for details. 
+There were 13 warnings (use warnings() to see them)
+> 
+> if (leiden_ok) {
++   cat("\n=== Louvain vs Leiden Table ===\n")
++   print(table(Louvain = seu_int$louvain_clusters, Leiden = seu_int$leiden_clusters))
++   p_leiden <- DimPlot(seu_int, reduction = "umap", group.by = "leiden_clusters", label = TRUE) +
++     labs(title = sprintf("UMAP - Leiden (res = %.1f)", chosen_res))
++   ggsave("plots/week2/task6_4_leiden_umap.png", p_leiden, width = 8, height = 6, dpi = 300)
++ }
+> 
+> # ------------------------------------------------------------------------------
+> # Task 6.5: Cluster Composition & QC Metrics
+> # ------------------------------------------------------------------------------
+> DefaultAssay(seu_int) <- "RNA"
+> cluster_qc_df <- do.call(rbind, lapply(levels(seu_int$louvain_clusters), function(cl) {
++   idx <- which(seu_int$louvain_clusters == cl)
++   sub_md <- seu_int@meta.data[idx, , drop = FALSE]
++   sample_props <- sort(prop.table(table(sub_md$Sample)), decreasing = TRUE)
++   data.frame(
++     Cluster = cl,
++     n_cells = length(idx),
++     Top_Sample = names(sample_props)[1],
++     Top_Sample_Pct = round(100 * as.numeric(sample_props[1]), 1),
++     Median_Genes = round(median(sub_md$nFeature_RNA), 1),
++     Median_UMIs = round(median(sub_md$nCount_RNA), 1),
++     Median_MT_Pct = round(median(sub_md$percent.mt), 2),
++     stringsAsFactors = FALSE
++   )
++ }))
+> 
+> cat("\n=== Task 6.5: Cluster Composition & QC ===\n")
+
+=== Task 6.5: Cluster Composition & QC ===
+> print(cluster_qc_df, row.names = FALSE)
+ Cluster n_cells Top_Sample Top_Sample_Pct Median_Genes Median_UMIs
+       0    8154     HIP043           57.1        803.0      1349.0
+       1    7156   COVID557           53.8        742.0      1311.0
+       2    3577   COVID558           82.6        393.0       707.0
+       3    3503   COVID557           41.0       1101.0      2208.0
+       4    2283     HIP043           30.8        710.0      1300.0
+       5    1795   COVID558           63.9       1434.0      4121.0
+       6     673   COVID557           59.3       1576.0      3028.0
+       7     350   COVID557           57.4        571.5      1068.5
+       8     184   COVID557           60.3        485.0      1641.0
+       9     148   COVID558           52.0       1272.0      2439.0
+      10      67   COVID557           58.2        462.0       879.0
+ Median_MT_Pct
+          6.20
+          5.46
+          6.97
+          5.81
+          8.07
+          5.78
+          5.21
+          5.80
+          3.80
+          6.20
+          2.73
+> write.csv(cluster_qc_df, "outputs/week2/task6_5_cluster_qc_summary.csv", row.names = FALSE)
+> 
+> saveRDS(seu_merged, "outputs/week2/week2_merged_unintegrated.rds")
+> saveRDS(seu_int, "outputs/week2/week2_integrated_clustered.rds")
+> cat("\nCompleted Task 5.4 and Task 6 successfully.\n")
+
+Completed Task 5.4 and Task 6 successfully.
+> 

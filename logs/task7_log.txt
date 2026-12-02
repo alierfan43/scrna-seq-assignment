@@ -1,0 +1,144 @@
+
+R version 4.2.3 (2023-03-15) -- "Shortstop Beagle"
+Copyright (C) 2023 The R Foundation for Statistical Computing
+Platform: x86_64-conda-linux-gnu (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+> library(Seurat)
+Attaching SeuratObject
+Seurat v4 was just loaded with SeuratObject v5; disabling v5 assays and
+validation routines, and ensuring assays work in strict v3/v4
+compatibility mode
+> library(ggplot2)
+> 
+> dir.create("plots/week2", showWarnings = FALSE, recursive = TRUE)
+> dir.create("outputs/week2", showWarnings = FALSE, recursive = TRUE)
+> 
+> seu_int <- readRDS("outputs/week2/week2_integrated_clustered.rds")
+> 
+> # Set active identities to Louvain clusters and switch to RNA assay for marker testing
+> Idents(seu_int) <- seu_int$louvain_clusters
+> DefaultAssay(seu_int) <- "RNA"
+> 
+> # Normalize RNA assay if data layer is empty
+> data_layer <- tryCatch(
++   GetAssayData(seu_int, assay = "RNA", layer = "data"),
++   error = function(e) GetAssayData(seu_int, assay = "RNA", slot = "data")
++ )
+> if (all(data_layer == 0)) {
++   seu_int <- NormalizeData(seu_int, normalization.method = "LogNormalize", scale.factor = 10000, verbose = FALSE)
++ }
+> 
+> # Find positive marker genes per cluster
+> markers <- FindAllMarkers(
++   seu_int,
++   only.pos = TRUE,
++   min.pct = 0.25,
++   logfc.threshold = 0.25,
++   verbose = FALSE
++ )
+> 
+> write.csv(markers, "outputs/week2/task7_all_markers.csv", row.names = FALSE)
+> 
+> top5_markers <- markers |>
++   dplyr::group_by(cluster) |>
++   dplyr::slice_max(order_by = avg_log2FC, n = 5, with_ties = FALSE) |>
++   dplyr::ungroup()
+> 
+> write.csv(top5_markers, "outputs/week2/task7_top5_markers_per_cluster.csv", row.names = FALSE)
+> 
+> cat("\n=== Top 3 Marker Genes per Cluster ===\n")
+
+=== Top 3 Marker Genes per Cluster ===
+> top3_markers <- markers |>
++   dplyr::group_by(cluster) |>
++   dplyr::slice_max(order_by = avg_log2FC, n = 3, with_ties = FALSE) |>
++   dplyr::ungroup()
+> print(as.data.frame(top3_markers[, c("cluster", "gene", "avg_log2FC", "pct.1", "pct.2", "p_val_adj")]), row.names = FALSE)
+ cluster       gene avg_log2FC pct.1 pct.2     p_val_adj
+       0       GNLY   3.345248 0.800 0.112  0.000000e+00
+       0       PRF1   3.084462 0.810 0.119  0.000000e+00
+       0       CCL5   2.823554 0.777 0.130  0.000000e+00
+       1       IL7R   2.530828 0.728 0.152  0.000000e+00
+       1       TCF7   2.522958 0.642 0.101  0.000000e+00
+       1       LEF1   2.065247 0.442 0.054  0.000000e+00
+       2 AC009501.4   2.447780 0.860 0.584  0.000000e+00
+       2       IGHM   1.983690 0.811 0.309  0.000000e+00
+       2      IGHG1   1.855361 0.767 0.196  0.000000e+00
+       3     S100A9   4.168871 0.906 0.204  0.000000e+00
+       3       VCAN   4.022695 0.863 0.129  0.000000e+00
+       3     S100A8   4.016900 0.884 0.209  0.000000e+00
+       4      MS4A1   4.292558 0.843 0.023  0.000000e+00
+       4      BANK1   3.209353 0.650 0.017  0.000000e+00
+       4       CD74   3.182721 0.972 0.381  0.000000e+00
+       5      IGLC3   4.311877 0.768 0.334  0.000000e+00
+       5      IGHA1   4.276846 0.494 0.135  0.000000e+00
+       5        IGJ   4.142944 0.989 0.170  0.000000e+00
+       6      MKI67   3.303779 0.765 0.082  0.000000e+00
+       6      STMN1   2.719358 0.793 0.079  0.000000e+00
+       6      TOP2A   2.423658 0.556 0.032  0.000000e+00
+       7       PPBP   5.164470 0.783 0.020  0.000000e+00
+       7      TUBB1   5.036107 0.774 0.018  0.000000e+00
+       7      ITGB3   4.953745 0.763 0.019  0.000000e+00
+       8        HBB   9.469448 0.766 0.081 1.929942e-279
+       8       HBA2   8.004061 0.750 0.024  0.000000e+00
+       8       HBA1   6.873094 0.712 0.009  0.000000e+00
+       9       CDK6   3.071455 0.885 0.140 3.067833e-173
+       9       SOX4   2.627411 0.588 0.027  0.000000e+00
+       9      GATA2   2.604397 0.514 0.004  0.000000e+00
+      10     FCGR3B   5.967194 1.000 0.119 2.126872e-132
+      10     NAMPTL   4.226971 0.806 0.068 7.527492e-136
+      10      NAMPT   4.198578 0.881 0.091 1.922326e-123
+> 
+> # Canonical PBMC marker genes present in dataset
+> canonical_markers <- c("CD3D", "CD4", "CD8A", "MS4A1", "CD79A", "CD14", "LYZ", "FCGR3A", "GNLY", "NKG7", "PPBP", "IGLC2")
+> present_markers <- intersect(canonical_markers, rownames(seu_int))
+> 
+> if (length(present_markers) > 0) {
++   p_dot <- DotPlot(seu_int, features = present_markers) +
++     RotatedAxis() +
++     labs(title = "Canonical PBMC Markers Across Louvain Clusters")
++   ggsave("plots/week2/task7_pbmc_canonical_dotplot.png", p_dot, width = 11, height = 6, dpi = 300)
++ }
+> 
+> # Condition distribution across clusters (COVID vs Healthy)
+> cond_by_cluster <- prop.table(table(Cluster = seu_int$louvain_clusters, Condition = seu_int$Condition), margin = 1)
+> cond_df <- as.data.frame.matrix(round(100 * cond_by_cluster, 1))
+> cond_df$Cluster <- rownames(cond_df)
+> cond_df <- cond_df[, c("Cluster", setdiff(colnames(cond_df), "Cluster"))]
+> cat("\n=== Condition Percentage (%) per Cluster ===\n")
+
+=== Condition Percentage (%) per Cluster ===
+> print(cond_df, row.names = FALSE)
+ Cluster COVID Healthy
+       0  42.9    57.1
+       1  82.3    17.7
+       2  93.6     6.4
+       3  86.2    13.8
+       4  69.2    30.8
+       5  96.6     3.4
+       6  86.2    13.8
+       7  98.0     2.0
+       8  75.5    24.5
+       9  91.9     8.1
+      10 100.0     0.0
+> write.csv(cond_df, "outputs/week2/task7_condition_by_cluster_pct.csv", row.names = FALSE)
+> 
+> saveRDS(seu_int, "outputs/week2/week2_annotated_ready.rds")
+> cat("\nCompleted marker discovery and cluster composition analysis successfully.\n")
+
+Completed marker discovery and cluster composition analysis successfully.
+> 

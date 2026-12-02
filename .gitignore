@@ -1,0 +1,27 @@
+# R temporary & session files
+.Rhistory
+.RData
+.Rapp.history
+.Rproj.user/
+*.Rproj
+
+# Auto-generated R plot PDFs & archives
+Rplots.pdf
+*.tar.gz
+*.zip
+
+# Large outputs & raw/heavy data directories
+outputs/
+data/
+
+# Large single-cell / genomic data & heavy objects
+*.rds
+*.h5ad
+*.loom
+*.bam
+*.fastq*
+*.gz
+
+# OS files
+.DS_Store
+Thumbs.db
